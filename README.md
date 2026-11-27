@@ -21,6 +21,7 @@ for member in tree.file().members() {
 - `literal` decodes literal values the way Godot does: string escapes, raw strings, `&"name"`, `^"path"`, and hexadecimal, binary and `1_000` numbers.
 - The tree is a [`rowan`](https://crates.io/crates/rowan) tree; `gdsyntax::rowan` re-exports the version it uses.
 - `parse_bytes` reads a file's bytes: a script that is not valid UTF-8 gets Godot's error, and the rest is still parsed.
+- `project` reads which file of a Godot project uses which (`extends`, `preload`/`load`, `class_name`s and autoloads used by name, uids, scenes' `ext_resource`s) and answers what a change can reach: `Graph::build(root).dependents_of(&changed)`. gdtest picks the tests to run with it, and the gdsuite editor addon the scripts to type-check again.
 
 ## What it checks
 
