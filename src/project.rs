@@ -151,7 +151,8 @@ pub struct Graph {
 
 impl Graph {
     /// Reads the project's scripts, scenes and resources: every file under
-    /// `project_abs`, but in folders whose name starts with a dot.
+    /// `project_abs`, but in folders whose name starts with a dot, folders
+    /// with a `.gdignore`, and other projects nested in it.
     pub fn build(project_abs: &Path) -> Graph {
         let mut sources: HashMap<String, FileDeps> = HashMap::new();
         let mut uids: HashMap<String, String> = HashMap::new();
@@ -166,7 +167,12 @@ impl Graph {
                 };
                 let path = entry.path();
                 if kind.is_dir() {
-                    if !entry.file_name().to_string_lossy().starts_with('.') {
+                    // Godot leaves out a folder with a `.gdignore`, and one
+                    // with its own `project.godot` is another project.
+                    if !entry.file_name().to_string_lossy().starts_with('.')
+                        && !path.join(".gdignore").exists()
+                        && !path.join("project.godot").exists()
+                    {
                         stack.push(path);
                     }
                     continue;
@@ -186,10 +192,17 @@ impl Graph {
             autoloads: read_autoloads(project_abs),
             ..Graph::default()
         };
-        let classes: HashMap<&str, &str> = sources
-            .iter()
-            .filter_map(|(file, deps)| deps.class_name.as_deref().map(|c| (c, file.as_str())))
-            .collect();
+        // Two scripts declaring one name is an error Godot reports; the
+        // first path is taken, the same on every run.
+        let mut classes: HashMap<&str, &str> = HashMap::new();
+        for (file, deps) in &sources {
+            if let Some(class) = deps.class_name.as_deref() {
+                let taken = classes.entry(class).or_insert(file.as_str());
+                if file.as_str() < *taken {
+                    *taken = file.as_str();
+                }
+            }
+        }
 
         for (file, deps) in &sources {
             let mut uses: HashSet<String> = HashSet::new();
@@ -839,6 +852,12 @@ func _ready():
             ),
             ("other.gd", "extends Node\nvar x = load(path)\n"),
             (".hidden/skip.gd", "extends Actor\n"),
+            ("ignored/.gdignore", ""),
+            ("ignored/skip.gd", "extends Actor\n"),
+            // Another project, with a class of the same name.
+            ("server/project.godot", ""),
+            ("server/actor.gd", "class_name Actor\nextends Node\n"),
+            ("server/skip.gd", "extends Actor\n"),
         ]);
         let graph = Graph::build(&dir.0);
         let found: Vec<String> = graph
@@ -854,7 +873,7 @@ func _ready():
                 "res://level.tscn",
                 "res://player.gd"
             ]),
-            "a computed load() is not a dependent, a dot folder is not read"
+            "a computed load() is not a dependent; a dot folder, an ignored one and a nested project are not read"
         );
         assert!(
             graph.forward["res://hud.gd"].contains("res://clock.gd"),
