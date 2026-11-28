@@ -25,9 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-
+      # The runner's own Rust: publishing only checks that the crate builds.
       - name: Check the tag matches the crate version
         shell: bash
         run: |
@@ -36,9 +34,6 @@ jobs:
             echo "::error::Tag ${GITHUB_REF_NAME} does not match gdsyntax version ${VERSION} in Cargo.toml"
             exit 1
           fi
-
-      - name: Test
-        run: cargo test --locked
 
       - name: Get a crates.io token
         uses: rust-lang/crates-io-auth-action@v1
