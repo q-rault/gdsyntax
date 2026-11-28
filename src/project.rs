@@ -687,7 +687,12 @@ pub fn parse_text_resource(text: &str) -> FileDeps {
         }
         if let Some(target) = attribute(line, "path").or_else(|| attribute(line, "uid")) {
             deps.paths.insert(target.to_string());
-            record(&mut uses, target.to_string(), UseKind::ExtResource, number + 1);
+            record(
+                &mut uses,
+                target.to_string(),
+                UseKind::ExtResource,
+                number + 1,
+            );
         }
     }
     deps.uses = settle(uses);
