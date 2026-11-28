@@ -43,6 +43,93 @@ pub struct FileDeps {
     pub loads_unknown: bool,
     /// The `class_name` it declares.
     pub class_name: Option<String>,
+    /// Each thing it uses, with how and on which line it first does: the
+    /// same as the sets above, told apart.
+    pub uses: Vec<Use>,
+}
+
+/// How a file uses another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
+pub enum UseKind {
+    /// `extends "a.gd"` or `extends Actor`.
+    Extends,
+    /// `const A = preload("…")`: loaded with the script.
+    ConstPreload,
+    /// `preload("…")` anywhere else.
+    Preload,
+    /// `load("…")`, `ResourceLoader.load("…")`, `change_scene_to_file("…")`.
+    Load,
+    /// A load from a folder, `load("res://items/" + id)`: every file there.
+    Folder,
+    /// Any other `"res://…"` or `"uid://…"` string.
+    Path,
+    /// In [`FileDeps::uses`], a name that may be a `class_name` or an
+    /// autoload; the graph tells which.
+    Name,
+    /// The `class_name` of another script, used by name.
+    ClassName,
+    /// An autoload, used by name.
+    Autoload,
+    /// An `ext_resource` of a scene or text resource.
+    ExtResource,
+}
+
+impl UseKind {
+    /// A kind that says only that a file is named, not how it is used.
+    fn is_mention(self) -> bool {
+        matches!(self, UseKind::Path | UseKind::Name)
+    }
+}
+
+/// One thing a file uses, as its source writes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Use {
+    /// A `res://` path, a `uid://` id, a folder for [`UseKind::Folder`], or a
+    /// name for [`UseKind::Name`] and [`UseKind::Extends`] by name.
+    pub target: String,
+    pub kind: UseKind,
+    /// The 1-based line it is first used on.
+    pub line: usize,
+}
+
+/// One file another uses, resolved: see [`Graph::uses`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Edge {
+    /// The `res://` path of the file used.
+    pub to: String,
+    pub kind: UseKind,
+    /// The 1-based line of the first such use.
+    pub line: usize,
+}
+
+/// `uses` once per target and kind, at its first line, without a mention of
+/// a target that is also used in a way that says how.
+fn settle(uses: UseLines) -> Vec<Use> {
+    let specific: HashSet<&String> = uses
+        .keys()
+        .filter(|(_, kind)| !kind.is_mention())
+        .map(|(target, _)| target)
+        .collect();
+    let mut settled: Vec<Use> = uses
+        .iter()
+        .filter(|((target, kind), _)| !kind.is_mention() || !specific.contains(target))
+        .map(|((target, kind), line)| Use {
+            target: target.clone(),
+            kind: *kind,
+            line: *line,
+        })
+        .collect();
+    settled.sort_by(|a, b| (a.line, a.kind, &a.target).cmp(&(b.line, b.kind, &b.target)));
+    settled
+}
+
+/// (target, kind) → first line.
+type UseLines = std::collections::BTreeMap<(String, UseKind), usize>;
+
+fn record(uses: &mut UseLines, target: String, kind: UseKind, line: usize) {
+    let first = uses.entry((target, kind)).or_insert(line);
+    *first = (*first).min(line);
 }
 
 /// The project's dependency graph.
@@ -58,6 +145,8 @@ pub struct Graph {
     unknown: HashSet<String>,
     /// The project's autoloads: name → res:// path.
     autoloads: HashMap<String, String>,
+    /// file → what it uses, how and where: see [`Graph::uses`].
+    edges: HashMap<String, Vec<Edge>>,
 }
 
 impl Graph {
@@ -127,6 +216,51 @@ impl Graph {
             for used in &uses {
                 graph.add_use(file, used);
             }
+            let mut edges: UseLines = UseLines::new();
+            for used in &deps.uses {
+                let target = used.target.as_str();
+                let path = uids
+                    .get(target)
+                    .cloned()
+                    .or_else(|| target.starts_with("res://").then(|| target.to_string()));
+                let resolved: Vec<(String, UseKind)> = match used.kind {
+                    UseKind::Folder => sources
+                        .keys()
+                        .filter(|f| in_folder(f, target))
+                        .map(|f| (f.clone(), UseKind::Folder))
+                        .collect(),
+                    UseKind::Name | UseKind::Extends if path.is_none() => {
+                        let by_class = classes.get(target).map(|t| {
+                            let kind = if used.kind == UseKind::Extends {
+                                UseKind::Extends
+                            } else {
+                                UseKind::ClassName
+                            };
+                            ((*t).to_string(), kind)
+                        });
+                        let by_autoload = graph
+                            .autoloads
+                            .get(target)
+                            .map(|t| (t.clone(), UseKind::Autoload));
+                        by_class.into_iter().chain(by_autoload).collect()
+                    }
+                    _ => path.map(|p| (p, used.kind)).into_iter().collect(),
+                };
+                for (to, kind) in resolved {
+                    if to != *file {
+                        record(&mut edges, to, kind, used.line);
+                    }
+                }
+            }
+            let edges = settle(edges)
+                .into_iter()
+                .map(|u| Edge {
+                    to: u.target,
+                    kind: u.kind,
+                    line: u.line,
+                })
+                .collect();
+            graph.edges.insert(file.clone(), edges);
             if !deps.folders.is_empty() {
                 graph.folders.insert(file.clone(), deps.folders.clone());
             }
@@ -156,6 +290,15 @@ impl Graph {
     /// The project's autoloads: name → res:// path.
     pub fn autoloads(&self) -> &HashMap<String, String> {
         &self.autoloads
+    }
+
+    /// What `file` uses as its source tells, each file once per way it is
+    /// used, at the first line it is: the files of [`Graph::forward`] read
+    /// from the source, told apart. A file named in a string only and also
+    /// used another way is listed that other way only. Uses added with
+    /// [`Graph::add_use`] are not in it.
+    pub fn uses(&self, file: &str) -> &[Edge] {
+        self.edges.get(file).map(Vec::as_slice).unwrap_or(&[])
     }
 
     /// `changed`, with the files that use one of them, directly or through
@@ -279,6 +422,9 @@ const LOADS_DIRECTIVE: &str = "gdtest: loads ";
 pub fn parse_script(text: &str, res: &str) -> FileDeps {
     let lexed = crate::lexer::tokenize(text);
     let mut tokens: Vec<(SyntaxKind, &str)> = Vec::new();
+    // The 1-based line of each of `tokens`.
+    let mut lines: Vec<usize> = Vec::new();
+    let mut line = 1usize;
     let mut declared_folders: BTreeSet<String> = BTreeSet::new();
     let mut offset = 0usize;
     for token in &lexed.tokens {
@@ -286,6 +432,7 @@ pub fn parse_script(text: &str, res: &str) -> FileDeps {
         let token_text = &text[offset..end];
         if !token.kind.is_trivia() {
             tokens.push((token.kind, token_text));
+            lines.push(line);
         } else if token.kind == SyntaxKind::COMMENT
             && let Some(at) = token_text.find(LOADS_DIRECTIVE)
         {
@@ -295,22 +442,32 @@ pub fn parse_script(text: &str, res: &str) -> FileDeps {
                 }
             }
         }
+        line += token_text.matches('\n').count();
         offset = end;
     }
 
     let dir = res.rsplit_once('/').map(|(d, _)| d).unwrap_or("res:/");
     let constants = literal_names(&tokens);
     let mut deps = FileDeps::default();
+    let mut uses = UseLines::new();
     for (i, &(kind, token_text)) in tokens.iter().enumerate() {
         match kind {
             SyntaxKind::STRING => {
                 if let Some(value) = crate::literal::string_value(token_text)
                     && (value.starts_with("res://") || value.starts_with("uid://"))
                 {
+                    record(&mut uses, value.clone(), UseKind::Path, lines[i]);
                     deps.paths.insert(value);
                 }
             }
             SyntaxKind::IDENTIFIER => {
+                let after_extends = i > 0 && tokens[i - 1].0 == SyntaxKind::EXTENDS_KW;
+                let how = if after_extends {
+                    UseKind::Extends
+                } else {
+                    UseKind::Name
+                };
+                record(&mut uses, token_text.to_string(), how, lines[i]);
                 deps.names.insert(token_text.to_string());
             }
             SyntaxKind::CLASS_NAME_KW => {
@@ -328,11 +485,26 @@ pub fn parse_script(text: &str, res: &str) -> FileDeps {
             _ => false,
         };
         if is_loader && matches!(tokens.get(i + 1), Some((SyntaxKind::PARENTHESIS_OPEN, _))) {
-            read_load_argument(&tokens, i + 2, dir, &constants, &mut deps);
+            let how = if kind != SyntaxKind::PRELOAD_KW {
+                UseKind::Load
+            } else if in_const(&tokens, i) {
+                UseKind::ConstPreload
+            } else {
+                UseKind::Preload
+            };
+            if let Some((target, folder)) =
+                read_load_argument(&tokens, i + 2, dir, &constants, &mut deps)
+            {
+                let how = if folder { UseKind::Folder } else { how };
+                record(&mut uses, target, how, lines[i]);
+            }
         }
     }
     if !declared_folders.is_empty() {
         deps.loads_unknown = false;
+        for folder in &declared_folders {
+            record(&mut uses, folder.clone(), UseKind::Folder, 1);
+        }
         deps.folders.extend(declared_folders);
     }
     // `extends "a.gd"` is relative to the script.
@@ -340,12 +512,27 @@ pub fn parse_script(text: &str, res: &str) -> FileDeps {
         if kind == SyntaxKind::EXTENDS_KW
             && let Some(&(SyntaxKind::STRING, text)) = tokens.get(i + 1)
             && let Some(value) = crate::literal::string_value(text)
-            && !value.contains("://")
         {
-            deps.paths.insert(join_relative(dir, &value));
+            let path = if value.contains("://") {
+                value
+            } else {
+                join_relative(dir, &value)
+            };
+            record(&mut uses, path.clone(), UseKind::Extends, lines[i]);
+            deps.paths.insert(path);
         }
     }
+    deps.uses = settle(uses);
     deps
+}
+
+/// Whether the `preload` at `i` gives a constant: `const A = preload(…)`.
+fn in_const(tokens: &[(SyntaxKind, &str)], i: usize) -> bool {
+    tokens[..i]
+        .iter()
+        .rev()
+        .take_while(|(kind, _)| *kind != SyntaxKind::NEWLINE)
+        .any(|(kind, _)| *kind == SyntaxKind::CONST_KW)
 }
 
 /// Whether the loader name at `i` is a call this analysis follows: `load`
@@ -417,14 +604,12 @@ fn read_load_argument(
     dir: &str,
     constants: &HashMap<String, String>,
     deps: &mut FileDeps,
-) {
-    let Some(&(kind, text)) = tokens.get(at) else {
-        return;
-    };
+) -> Option<(String, bool)> {
+    let &(kind, text) = tokens.get(at)?;
     let next = tokens.get(at + 1).map(|t| t.0);
     // `FileAccess.open(path, FileAccess.WRITE)` writes: it reads nothing.
     if next == Some(SyntaxKind::COMMA) && matches!(tokens.get(at + 4).map(|t| t.1), Some("WRITE")) {
-        return;
+        return None;
     }
     let literal = match kind {
         SyntaxKind::STRING => crate::literal::string_value(text),
@@ -433,7 +618,7 @@ fn read_load_argument(
     };
     if let Some(value) = literal {
         if value.starts_with("user://") {
-            return;
+            return None;
         }
         let path = if value.contains("://") {
             value
@@ -442,7 +627,8 @@ fn read_load_argument(
         };
         match next {
             Some(SyntaxKind::PARENTHESIS_CLOSE) | Some(SyntaxKind::COMMA) => {
-                deps.paths.insert(path);
+                deps.paths.insert(path.clone());
+                return Some((path, false));
             }
             // `"res://items/" + id` or `"res://items/%s.tres" % id`.
             _ if path.starts_with("res://") => {
@@ -451,12 +637,14 @@ fn read_load_argument(
                     _ => "res://",
                 };
                 deps.folders.insert(folder.to_string());
+                return Some((folder.to_string(), true));
             }
             _ => deps.loads_unknown = true,
         }
-        return;
+        return None;
     }
     deps.loads_unknown = true;
+    None
 }
 
 /// `res://a/b` and `../c.gd` give `res://a/c.gd`.
@@ -478,17 +666,18 @@ fn join_relative(dir: &str, relative: &str) -> String {
 /// Reads what a scene or text resource uses: its `ext_resource`s.
 pub fn parse_text_resource(text: &str) -> FileDeps {
     let mut deps = FileDeps::default();
-    for line in text.lines() {
+    let mut uses = UseLines::new();
+    for (number, line) in text.lines().enumerate() {
         let line = line.trim_start();
         if !line.starts_with("[ext_resource") {
             continue;
         }
-        if let Some(path) = attribute(line, "path") {
-            deps.paths.insert(path.to_string());
-        } else if let Some(uid) = attribute(line, "uid") {
-            deps.paths.insert(uid.to_string());
+        if let Some(target) = attribute(line, "path").or_else(|| attribute(line, "uid")) {
+            deps.paths.insert(target.to_string());
+            record(&mut uses, target.to_string(), UseKind::ExtResource, number + 1);
         }
     }
+    deps.uses = settle(uses);
     deps
 }
 
@@ -708,6 +897,53 @@ func _ready():
         assert!(!graph.forward["res://restore.gd"].contains("res://actors/minion.gd"));
         assert!(in_folder("res://actors/a/b.tscn", "res://actors/*.tscn"));
         assert!(!in_folder("res://actors/a/b.gd", "res://actors/*.tscn"));
+    }
+
+    #[test]
+    fn uses_say_how_and_where() {
+        let dir = project(&[
+            ("project.godot", "[autoload]\n\nClock=\"*res://clock.gd\"\n"),
+            ("clock.gd", "extends Node\n"),
+            ("actor.gd", "class_name Actor\nextends Node\n"),
+            ("stats.gd", "class_name Stats\n"),
+            ("items/sword.tres", "[gd_resource format=3]\n"),
+            (
+                "player.gd",
+                "class_name Player\nextends Actor\nconst Hud = preload(\"res://hud.gd\")\nvar p := \"res://hud.gd\"\nfunc f(id):\n    var a: Stats = Stats.new()\n    Clock.tick()\n    load(\"res://items/\" + id)\n    return preload(\"res://level.tscn\")\n",
+            ),
+            ("hud.gd", "extends Control\n"),
+            (
+                "level.tscn",
+                "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://player.gd\" id=\"1\"]\n",
+            ),
+        ]);
+        let graph = Graph::build(&dir.0);
+        let uses: Vec<(&str, UseKind, usize)> = graph
+            .uses("res://player.gd")
+            .iter()
+            .map(|e| (e.to.as_str(), e.kind, e.line))
+            .collect();
+        assert_eq!(
+            uses,
+            [
+                ("res://actor.gd", UseKind::Extends, 2),
+                // Named in a string too, but used by preload.
+                ("res://hud.gd", UseKind::ConstPreload, 3),
+                // Used by name too, but extended: one use.
+                ("res://stats.gd", UseKind::ClassName, 6),
+                ("res://clock.gd", UseKind::Autoload, 7),
+                ("res://items/sword.tres", UseKind::Folder, 8),
+                ("res://level.tscn", UseKind::Preload, 9),
+            ]
+        );
+        assert_eq!(
+            graph.uses("res://level.tscn")[0],
+            Edge {
+                to: "res://player.gd".to_string(),
+                kind: UseKind::ExtResource,
+                line: 3
+            }
+        );
     }
 
     #[test]
