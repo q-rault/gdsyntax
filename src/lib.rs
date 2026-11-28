@@ -5,7 +5,7 @@
 //! Godot's error messages. Its tree is lossless: every byte of the file,
 //! comments and whitespace included, is in it, so `tree.text()` is always the
 //! source. [`ast`] gives typed access to declarations, statements and
-//! expressions.
+//! expressions. [`project`] reads which file of a project uses which.
 //!
 //! ```
 //! use gdsyntax::ast::Member;
@@ -24,6 +24,7 @@ pub mod kind;
 pub mod lexer;
 pub mod literal;
 pub mod parser;
+pub mod project;
 
 pub use kind::{GDScript, SyntaxKind};
 /// The tree library, re-exported so that its types (`NodeOrToken`,
