@@ -9,7 +9,7 @@
 //!   trivia included, instead of Godot's abstract syntax tree.
 //! - **Only syntax is checked.** Godot's parser also tracks scopes and reports
 //!   names declared twice, for example. Those checks, and every warning, are
-//!   left to Godot itself (gdtypecheck). `tests/godot/semantic-errors.txt`
+//!   left to Godot itself (gdcompile). `tests/godot/semantic-errors.txt`
 //!   lists the parser errors this leaves out.
 //! - **Nesting is bounded**, so deeply nested input reports an error instead
 //!   of overflowing the stack.

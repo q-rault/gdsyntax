@@ -158,7 +158,7 @@ fn godot_4_7_tokenizer() {
 }
 
 /// Godot's parser errors that need scope or type information, which
-/// gdsyntax leaves to Godot itself (gdtypecheck). One message start per line
+/// gdsyntax leaves to Godot itself (gdcompile). One message start per line
 /// in `tests/godot/semantic-errors.txt`.
 fn semantic_errors() -> Vec<String> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/godot/semantic-errors.txt");
