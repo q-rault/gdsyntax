@@ -181,7 +181,10 @@ mod tests {
         assert_eq!(string_value(r#""\ud83d\ude00""#).unwrap(), "😀");
         assert_eq!(string_value("\"\"\"a\n\"b\"\"\"\"").unwrap(), "a\n\"b\"");
         assert_eq!(string_value("\"a\\\nb\"").unwrap(), "ab");
-        assert_eq!(string_value(r#"r"C:\path\"q\"""#).unwrap(), r#"C:\path\"q\""#);
+        assert_eq!(
+            string_value(r#"r"C:\path\"q\"""#).unwrap(),
+            r#"C:\path\"q\""#
+        );
         assert_eq!(string_value(r#"&"name""#).unwrap(), "name");
         assert_eq!(string_value(r#"^"Path/To:prop""#).unwrap(), "Path/To:prop");
         assert_eq!(string_value(r#""bad \q""#), None);
@@ -192,7 +195,10 @@ mod tests {
     /// the line Godot prints for it in `r_strings.out`.
     #[test]
     fn raw_strings_match_godot() {
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/godot/4.7/parser/features/");
+        let dir = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/godot/4.7/parser/features/"
+        );
         let source = std::fs::read_to_string(format!("{dir}r_strings.gd")).unwrap();
         let expected = std::fs::read_to_string(format!("{dir}r_strings.out")).unwrap();
         let tree = crate::parse(&source);
@@ -200,7 +206,11 @@ mod tests {
             .root()
             .descendants_with_tokens()
             .filter_map(|e| e.into_token())
-            .filter(|t| t.text().starts_with('r') && t.text().len() > 1 && matches!(&t.text()[1..2], "\"" | "'"))
+            .filter(|t| {
+                t.text().starts_with('r')
+                    && t.text().len() > 1
+                    && matches!(&t.text()[1..2], "\"" | "'")
+            })
             .map(|t| string_value(t.text()).unwrap())
             .collect();
         let printed = values.join("\n") + "\n";
