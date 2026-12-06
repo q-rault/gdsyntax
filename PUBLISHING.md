@@ -42,11 +42,11 @@ From a prerelease, a bump that already leads to its version stays on it, so keep
 
 ### Updating the tools: `DEPENDENTS_TRIGGER_TOKEN`
 
-After a stable release, Publish release starts **Update gdsyntax** in gdhealth, gdtest and gdtidy, which opens or updates a PR there moving them to the new gdsyntax (see their PUBLISHING.md). Starting workflows in other repositories takes a token that can do only that:
+After a stable release, Publish release starts **Update gdsyntax** in gdanalyzer, gdhealth, gdtest and gdtidy, which opens or updates a PR there moving them to the new gdsyntax (see their PUBLISHING.md). Starting workflows in other repositories takes a token that can do only that:
 
 1. Account settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token.
 2. Name it `gdsyntax dependents trigger`, owner `q-rault`, with an expiration.
-3. Repository access: **Only select repositories** → `q-rault/gdhealth`, `q-rault/gdtest`, `q-rault/gdtidy`.
+3. Repository access: **Only select repositories** → `q-rault/gdanalyzer`, `q-rault/gdhealth`, `q-rault/gdtest`, `q-rault/gdtidy`.
 4. Repository permissions: **Actions: Read and write** (nothing else).
 5. Store it in gdsyntax: `gh secret set DEPENDENTS_TRIGGER_TOKEN -R q-rault/gdsyntax`.
 

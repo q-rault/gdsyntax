@@ -75,11 +75,11 @@ jobs:
           GH_TOKEN: ${{ secrets.DEPENDENTS_TRIGGER_TOKEN }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::DEPENDENTS_TRIGGER_TOKEN is not set: run Update gdsyntax in gdhealth, gdtest and gdtidy by hand"
+            echo "::warning::DEPENDENTS_TRIGGER_TOKEN is not set: run Update gdsyntax in gdanalyzer, gdhealth, gdtest and gdtidy by hand"
             exit 0
           fi
           failed=0
-          for repo in gdhealth gdtest gdtidy; do
+          for repo in gdanalyzer gdhealth gdtest gdtidy; do
             if gh workflow run update-gdsyntax.yml -R "q-rault/${repo}" -f release="gdsyntax ${GITHUB_REF_NAME}"; then
               echo "Started Update gdsyntax in ${repo}" >> "$GITHUB_STEP_SUMMARY"
             else
