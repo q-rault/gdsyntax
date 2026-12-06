@@ -535,6 +535,9 @@ impl<'a> Lexer<'a> {
                 continue;
             }
 
+            // Godot pushes this line's errors on a stack and the parser pops
+            // them: they come out last first.
+            let first_error = self.errors.len();
             if mixed && !self.line_continuation && !self.multiline_mode {
                 self.error(
                     "Mixed use of tabs and spaces for indentation.",
@@ -565,6 +568,7 @@ impl<'a> Lexer<'a> {
 
             let previous_indent = self.indent_stack.last().copied().unwrap_or(0);
             if count == previous_indent {
+                self.errors[first_error..].reverse();
                 return;
             }
             if count > previous_indent {
@@ -597,6 +601,7 @@ impl<'a> Lexer<'a> {
                     self.indent_stack.push(count);
                 }
             }
+            self.errors[first_error..].reverse();
             return;
         }
     }

@@ -271,12 +271,20 @@ fn indentation_errors_match_godot() {
         errors("func f():\n\tif x:\n\t\tpass\n\t    pass\n"),
         ["Mixed use of tabs and spaces for indentation."]
     );
-    // A mixed line that also lands between levels gets both errors, as in Godot.
+    // A mixed line that also lands between levels gets both errors. Godot's
+    // tokenizer keeps them on a stack, so the parser reports the last first.
     assert_eq!(
         errors("func f():\n\tif x:\n\t\tpass\n\t  pass\n"),
         [
-            "Mixed use of tabs and spaces for indentation.",
-            "Unindent doesn't match the previous indentation level."
+            "Unindent doesn't match the previous indentation level.",
+            "Mixed use of tabs and spaces for indentation."
+        ]
+    );
+    assert_eq!(
+        errors("func f():\n\tif x:\n\t\tpass\n func g():\n\tpass\n"),
+        [
+            "Unindent doesn't match the previous indentation level.",
+            "Used space character for indentation instead of tab as used before in the file."
         ]
     );
     assert_eq!(
