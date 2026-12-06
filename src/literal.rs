@@ -50,8 +50,9 @@ pub fn float_value(text: &str) -> Option<f64> {
 }
 
 /// The contents of a `STRING`, `STRING_NAME` or `NODE_PATH` token, with its
-/// prefix and quotes removed and escapes decoded. Raw strings (`r"..."`) keep
-/// their backslashes, except before a quote or a backslash, as in Godot.
+/// prefix and quotes removed and escapes decoded. Raw strings (`r"..."`) are
+/// kept verbatim, every backslash included, as in Godot: `\"` only stops the
+/// quote from ending the string, so the value of `r"\""` is `\"`.
 pub fn string_value(text: &str) -> Option<String> {
     let (raw, rest) = match text.as_bytes().first()? {
         b'r' => (true, &text[1..]),
@@ -67,6 +68,9 @@ pub fn string_value(text: &str) -> Option<String> {
     } else {
         return None;
     };
+    if raw {
+        return Some(body.to_string());
+    }
 
     let mut out = String::with_capacity(body.len());
     let mut chars = body.chars().peekable();
@@ -79,13 +83,6 @@ pub fn string_value(text: &str) -> Option<String> {
             continue;
         }
         let code = chars.next()?;
-        if raw {
-            if code != quote && code != '\\' {
-                out.push('\\');
-            }
-            out.push(code);
-            continue;
-        }
         let value = match code {
             'a' => 0x07,
             'b' => 0x08,
@@ -184,10 +181,29 @@ mod tests {
         assert_eq!(string_value(r#""\ud83d\ude00""#).unwrap(), "😀");
         assert_eq!(string_value("\"\"\"a\n\"b\"\"\"\"").unwrap(), "a\n\"b\"");
         assert_eq!(string_value("\"a\\\nb\"").unwrap(), "ab");
-        assert_eq!(string_value(r#"r"C:\path\"q\"""#).unwrap(), r#"C:\path"q""#);
+        assert_eq!(string_value(r#"r"C:\path\"q\"""#).unwrap(), r#"C:\path\"q\""#);
         assert_eq!(string_value(r#"&"name""#).unwrap(), "name");
         assert_eq!(string_value(r#"^"Path/To:prop""#).unwrap(), "Path/To:prop");
         assert_eq!(string_value(r#""bad \q""#), None);
         assert_eq!(string_value(r#""\ud83d""#), None);
+    }
+
+    /// Every raw string of Godot's `parser/features/r_strings.gd` decodes to
+    /// the line Godot prints for it in `r_strings.out`.
+    #[test]
+    fn raw_strings_match_godot() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/godot/4.7/parser/features/");
+        let source = std::fs::read_to_string(format!("{dir}r_strings.gd")).unwrap();
+        let expected = std::fs::read_to_string(format!("{dir}r_strings.out")).unwrap();
+        let tree = crate::parse(&source);
+        let values: Vec<String> = tree
+            .root()
+            .descendants_with_tokens()
+            .filter_map(|e| e.into_token())
+            .filter(|t| t.text().starts_with('r') && t.text().len() > 1 && matches!(&t.text()[1..2], "\"" | "'"))
+            .map(|t| string_value(t.text()).unwrap())
+            .collect();
+        let printed = values.join("\n") + "\n";
+        assert_eq!(expected.strip_prefix("GDTEST_OK\n").unwrap(), printed);
     }
 }
