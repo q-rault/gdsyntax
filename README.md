@@ -21,6 +21,8 @@ for member in tree.file().members() {
 - `literal` decodes literal values the way Godot does: string escapes, raw strings, `&"name"`, `^"path"`, and hexadecimal, binary and `1_000` numbers.
 - The tree is a [`rowan`](https://crates.io/crates/rowan) tree; `gdsyntax::rowan` re-exports the version it uses.
 - `parse_bytes` reads a file's bytes: a script that is not valid UTF-8 gets Godot's error, and the rest is still parsed.
+- `resource` parses scenes and resources (`.tscn`, `.tres`) and config files (`project.godot`, `.import`, `.cfg`) the way Godot's `VariantParser` and `ConfigFile` do, with Godot's errors and a lossless tree: `resource::parse`, `resource::parse_config`.
+- `shader` parses `.gdshader` files (and `.gdshaderinc` with `shader::parse_include`) the way Godot's `ShaderLanguage` does: the first syntax error with Godot's message and line, render and stencil modes checked against Godot's tables, and a lossless tree with typed access to uniforms, varyings, constants, structs and functions. Types and names are not checked, and a file with preprocessor directives (`#include`, `#define`, ...) gets no errors, since only the expanded code can be checked.
 - `project` reads which file of a Godot project uses which (`extends`, `preload`/`load`, `class_name`s and autoloads used by name, uids, scenes' `ext_resource`s) and answers what a change can reach: `Graph::build(root).dependents_of(&changed)`. gdtest picks the tests to run with it, and the gdsuite editor addon the scripts to compile-check again.
 
 ## What it checks
@@ -32,6 +34,7 @@ Syntax only. Godot's parser also reports some errors that need scope information
 - **Godot's own test scripts** for 4.7 (in `tests/godot`): every script Godot parses parses with no error, and every script Godot rejects gets Godot's first error message, apart from the cases above.
 - **Real projects**: `GDSYNTAX_CORPUS=<folders> cargo test -p gdsyntax --test corpus` checks that every file round-trips and parses without errors.
 - **Typed tree**: on every valid script, every node of the tree is reachable through `ast` alone (`tests/typed_tree.rs`; it also runs on `GDSYNTAX_CORPUS`).
+- **Scenes, resources and shaders against Godot**: `just resource-differential` and `just shader-differential` break copies of real files at random, load them in Godot and check that gdsyntax reports Godot's error, on the same line.
 - **Broken input**: random edits to valid files must never make the parser panic, hang or lose a byte.
 
 ## Keeping up with Godot

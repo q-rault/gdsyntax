@@ -1,7 +1,8 @@
 //! Checks gdsyntax on real Godot projects that are not part of the
 //! repository. Point `GDSYNTAX_CORPUS` at one or more folders (separated
 //! like `PATH`) and every script (`.gd`), scene or resource (`.tscn`,
-//! `.tres`) and config file (`project.godot`, `.import`, `.cfg`) under them
+//! `.tres`), config file (`project.godot`, `.import`, `.cfg`) and shader
+//! (`.gdshader`, `.gdshaderinc`) under them
 //! must:
 //!
 //! - round-trip byte for byte through the tree, and
@@ -25,6 +26,8 @@ enum Format {
     Script,
     Resource,
     Config,
+    Shader,
+    ShaderInclude,
 }
 
 fn format(path: &Path) -> Option<Format> {
@@ -33,6 +36,8 @@ fn format(path: &Path) -> Option<Format> {
         "gd" => Some(Format::Script),
         "tscn" | "tres" => Some(Format::Resource),
         "import" | "cfg" => Some(Format::Config),
+        "gdshader" => Some(Format::Shader),
+        "gdshaderinc" => Some(Format::ShaderInclude),
         _ if name == "project.godot" => Some(Format::Config),
         _ => None,
     }
@@ -99,6 +104,14 @@ fn corpus_round_trips_without_errors() {
             }
             Format::Config => {
                 let tree = gdsyntax::resource::parse_config(source.as_str());
+                (tree.root().to_string(), tree.errors())
+            }
+            Format::Shader => {
+                let tree = gdsyntax::shader::parse(source.as_str());
+                (tree.root().to_string(), tree.errors())
+            }
+            Format::ShaderInclude => {
+                let tree = gdsyntax::shader::parse_include(source.as_str());
                 (tree.root().to_string(), tree.errors())
             }
         };

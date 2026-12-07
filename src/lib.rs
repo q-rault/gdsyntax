@@ -6,6 +6,8 @@
 //! comments and whitespace included, is in it, so `tree.text()` is always the
 //! source. [`ast`] gives typed access to declarations, statements and
 //! expressions. [`project`] reads which file of a project uses which.
+//! [`resource`] parses scenes, resources and config files, and [`shader`]
+//! parses shaders, both with Godot's errors and lossless trees.
 //!
 //! ```
 //! use gdsyntax::ast::Member;
