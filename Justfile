@@ -17,3 +17,14 @@ godot-sync *args:
 [unix]
 godot-sync *args:
     python3 scripts/godot_sync.py {{args}}
+
+# Break copies of a project's scenes, resources and config files, and check
+# that gdsyntax finds the error Godot finds: `just resource-differential
+# --project ../my-game`.
+[unix]
+resource-differential *args:
+    python3 scripts/resource_differential.py {{args}}
+
+[windows]
+resource-differential *args:
+    python scripts/resource_differential.py {{args}}

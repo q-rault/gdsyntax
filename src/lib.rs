@@ -25,6 +25,9 @@ pub mod lexer;
 pub mod literal;
 pub mod parser;
 pub mod project;
+pub mod resource;
+pub mod shader;
+mod text;
 
 pub use kind::{GDScript, SyntaxKind};
 /// The tree library, re-exported so that its types (`NodeOrToken`,
@@ -60,8 +63,7 @@ pub struct SyntaxTree {
     source: String,
     root: SyntaxNode,
     errors: Vec<parser::ParseError>,
-    /// The byte offset where each line starts; the first is 0.
-    line_starts: Vec<usize>,
+    lines: text::LineIndex,
 }
 
 /// Parse GDScript source. Parsing never fails: code that is not valid
@@ -70,14 +72,11 @@ pub struct SyntaxTree {
 pub fn parse(source: impl Into<String>) -> SyntaxTree {
     let source = source.into();
     let parse = parser::parse(&source);
-    let line_starts = std::iter::once(0)
-        .chain(source.match_indices('\n').map(|(index, _)| index + 1))
-        .collect();
     SyntaxTree {
         root: SyntaxNode::new_root(parse.green),
         errors: parse.errors,
+        lines: text::LineIndex::new(&source),
         source,
-        line_starts,
     }
 }
 
@@ -116,11 +115,9 @@ pub fn parse_bytes(bytes: &[u8]) -> SyntaxTree {
     }
 }
 
-impl SyntaxTree {
-    pub fn source(&self) -> &str {
-        &self.source
-    }
+text::line_methods!(SyntaxTree);
 
+impl SyntaxTree {
     /// The root `SOURCE_FILE` node.
     pub fn root(&self) -> &SyntaxNode {
         &self.root
@@ -141,88 +138,8 @@ impl SyntaxTree {
     pub fn errors(&self) -> Vec<SyntaxError> {
         self.errors
             .iter()
-            .map(|error| SyntaxError {
-                start: self.position(error.start),
-                end: self.position(error.end),
-                range: error.start..error.end,
-                message: error.message.clone(),
-            })
+            .map(|error| self.syntax_error(error.start, error.end, &error.message))
             .collect()
-    }
-
-    /// The position of a byte offset in the source. An offset past the end
-    /// is the end of the source, and one inside a multi-byte character is
-    /// that character. Finding the line is a binary search, not a scan of
-    /// the file.
-    pub fn position(&self, byte: usize) -> Position {
-        let mut byte = byte.min(self.source.len());
-        while !self.source.is_char_boundary(byte) {
-            byte -= 1;
-        }
-        let line = self.line_starts.partition_point(|&start| start <= byte);
-        let line_start = self.line_starts[line - 1];
-        Position {
-            line,
-            column: self.source[line_start..byte].chars().count() + 1,
-        }
-    }
-
-    /// The byte offset of a position: the inverse of [`SyntaxTree::position`].
-    /// The column may be one past the line's last character, for the end of
-    /// the line. `None` for a position outside the source.
-    pub fn offset(&self, position: Position) -> Option<usize> {
-        let start = *self.line_starts.get(position.line.checked_sub(1)?)?;
-        // The line up to its `\n`; a `\r` before it counts as a character,
-        // as in `position`.
-        let end = self
-            .line_starts
-            .get(position.line)
-            .map_or(self.source.len(), |next| next - 1);
-        let text = &self.source[start..end];
-        let column = position.column.checked_sub(1)?;
-        if column == text.chars().count() {
-            return Some(start + text.len());
-        }
-        text.char_indices()
-            .nth(column)
-            .map(|(index, _)| start + index)
-    }
-
-    /// How many lines the source has, counted as [`str::lines`] does: a final
-    /// line break does not start another line, and an empty source has none.
-    pub fn line_count(&self) -> usize {
-        let last = self.line_starts.len();
-        if self.line_starts[last - 1] == self.source.len() {
-            last - 1
-        } else {
-            last
-        }
-    }
-
-    /// The byte range of a line (1-based), without its `\n` or `\r\n`.
-    pub fn line_range(&self, line: usize) -> Option<std::ops::Range<usize>> {
-        if line == 0 || line > self.line_count() {
-            return None;
-        }
-        let start = self.line_starts[line - 1];
-        let mut end = self
-            .line_starts
-            .get(line)
-            .map_or(self.source.len(), |next| next - 1);
-        if end > start && self.source.as_bytes()[end - 1] == b'\r' && end < self.source.len() {
-            end -= 1;
-        }
-        Some(start..end)
-    }
-
-    /// The text of a line (1-based), without its `\n` or `\r\n`.
-    pub fn line_text(&self, line: usize) -> Option<&str> {
-        self.line_range(line).map(|range| &self.source[range])
-    }
-
-    /// Every line with its 1-based number, as [`str::lines`] gives them.
-    pub fn lines(&self) -> impl Iterator<Item = (usize, &str)> {
-        (1..=self.line_count()).map(|line| (line, self.line_text(line).unwrap_or("")))
     }
 }
 

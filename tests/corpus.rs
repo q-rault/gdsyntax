@@ -1,6 +1,8 @@
-//! Checks gdsyntax on real GDScript projects that are not part of the
+//! Checks gdsyntax on real Godot projects that are not part of the
 //! repository. Point `GDSYNTAX_CORPUS` at one or more folders (separated
-//! like `PATH`) and every `.gd` file under them must:
+//! like `PATH`) and every script (`.gd`), scene or resource (`.tscn`,
+//! `.tres`) and config file (`project.godot`, `.import`, `.cfg`) under them
+//! must:
 //!
 //! - round-trip byte for byte through the tree, and
 //! - parse without errors, since real projects only contain code Godot
@@ -17,6 +19,25 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+/// What a file is parsed as.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Format {
+    Script,
+    Resource,
+    Config,
+}
+
+fn format(path: &Path) -> Option<Format> {
+    let name = path.file_name()?.to_str()?;
+    match path.extension()?.to_str()? {
+        "gd" => Some(Format::Script),
+        "tscn" | "tres" => Some(Format::Resource),
+        "import" | "cfg" => Some(Format::Config),
+        _ if name == "project.godot" => Some(Format::Config),
+        _ => None,
+    }
+}
+
 fn gd_files(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -31,7 +52,7 @@ fn gd_files(dir: &Path, out: &mut Vec<PathBuf>) {
                 continue;
             }
             gd_files(&path, out);
-        } else if path.extension().is_some_and(|ext| ext == "gd") {
+        } else if format(&path).is_some() {
             out.push(path);
         }
     }
@@ -57,35 +78,52 @@ fn corpus_round_trips_without_errors() {
             .iter()
             .any(|part| !part.is_empty() && shown.contains(part.as_str()))
     });
-    assert!(!files.is_empty(), "no .gd files under GDSYNTAX_CORPUS");
+    assert!(!files.is_empty(), "no Godot files under GDSYNTAX_CORPUS");
 
     let mut failures = Vec::new();
-    let (mut lines, mut elapsed) = (0, Duration::ZERO);
+    let mut counts = std::collections::BTreeMap::new();
     for file in &files {
         let Ok(source) = std::fs::read_to_string(file) else {
             continue; // Not UTF-8: Godot would not load it either.
         };
-        lines += source.lines().count();
+        let format = format(file).expect("only Godot files are collected");
         let start = Instant::now();
-        let parse = gdsyntax::parser::parse(&source);
-        elapsed += start.elapsed();
-        let tree = gdsyntax::SyntaxNode::new_root(parse.green);
-        let errors = parse.errors;
-        if tree.to_string() != source {
+        let (text, errors) = match format {
+            Format::Script => {
+                let tree = gdsyntax::parse(source.as_str());
+                (tree.root().to_string(), tree.errors())
+            }
+            Format::Resource => {
+                let tree = gdsyntax::resource::parse(source.as_str());
+                (tree.root().to_string(), tree.errors())
+            }
+            Format::Config => {
+                let tree = gdsyntax::resource::parse_config(source.as_str());
+                (tree.root().to_string(), tree.errors())
+            }
+        };
+        let count: &mut (usize, usize, Duration) = counts.entry(format!("{format:?}")).or_default();
+        count.0 += 1;
+        count.1 += source.lines().count();
+        count.2 += start.elapsed();
+        if text != source {
             failures.push(format!(
                 "{}: the tree does not reproduce the source",
                 file.display()
             ));
         }
         for error in errors {
-            let line = source[..error.start].matches('\n').count() + 1;
-            failures.push(format!("{}:{line}: {}", file.display(), error.message));
+            failures.push(format!(
+                "{}:{}: {}",
+                file.display(),
+                error.start.line,
+                error.message
+            ));
         }
     }
-    eprintln!(
-        "{} files, {lines} lines, parsed in {elapsed:.1?}, {} problems",
-        files.len(),
-        failures.len()
-    );
+    for (format, (files, lines, elapsed)) in &counts {
+        eprintln!("{format}: {files} files, {lines} lines, parsed in {elapsed:.1?}");
+    }
+    eprintln!("{} problems", failures.len());
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
