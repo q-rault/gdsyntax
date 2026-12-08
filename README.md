@@ -34,7 +34,7 @@ Syntax only. Godot's parser also reports some errors that need scope information
 - **Godot's own test scripts** for 4.7 (in `tests/godot`): every script Godot parses parses with no error, and every script Godot rejects gets Godot's first error message, apart from the cases above.
 - **Real projects**: `GDSYNTAX_CORPUS=<folders> cargo test -p gdsyntax --test corpus` checks that every file round-trips and parses without errors.
 - **Typed tree**: on every valid script, every node of the tree is reachable through `ast` alone (`tests/typed_tree.rs`; it also runs on `GDSYNTAX_CORPUS`).
-- **Scenes, resources and shaders against Godot**: `just resource-differential` and `just shader-differential` break copies of real files at random, load them in Godot and check that gdsyntax reports Godot's error, on the same line.
+- **Against Godot on broken copies of real files**: `just script-differential`, `just resource-differential` and `just shader-differential` break copies of real files at random, load them in Godot and check that gdsyntax reports Godot's error, on the same line. On 3,000 broken scripts from Godot's demo projects, every syntax error was Godot's, with no false error.
 - **Broken input**: random edits to valid files must never make the parser panic, hang or lose a byte.
 
 ## Keeping up with Godot

@@ -29,6 +29,16 @@ resource-differential *args:
 resource-differential *args:
     python scripts/resource_differential.py {{args}}
 
+# Break copies of the scripts under some folders, and check that gdsyntax
+# finds the syntax error Godot finds: `just script-differential ../my-game`.
+[unix]
+script-differential *args:
+    python3 scripts/script_differential.py {{args}}
+
+[windows]
+script-differential *args:
+    python scripts/script_differential.py {{args}}
+
 # Break copies of the shaders under some folders, and check that gdsyntax
 # finds the error Godot finds: `just shader-differential ../my-game`.
 [unix]
