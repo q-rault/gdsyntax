@@ -1,4 +1,4 @@
-//! A port of Godot 4.7's GDScript tokenizer (`GDScriptTokenizerText` in
+//! A port of Godot 4.8's GDScript tokenizer (`GDScriptTokenizerText` in
 //! `modules/gdscript/gdscript_tokenizer.cpp`) that keeps every byte.
 //!
 //! Godot's tokenizer skips whitespace and comments; this one returns them as

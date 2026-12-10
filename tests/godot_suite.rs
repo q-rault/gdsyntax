@@ -157,6 +157,11 @@ fn godot_4_7_tokenizer() {
     check_tokenizer("4.7");
 }
 
+#[test]
+fn godot_4_8_tokenizer() {
+    check_tokenizer("4.8");
+}
+
 /// Godot's parser errors that need scope or type information, which
 /// gdsyntax leaves to Godot itself (gdcompile). One message start per line
 /// in `tests/godot/semantic-errors.txt`.
@@ -169,6 +174,17 @@ fn semantic_errors() -> Vec<String> {
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .map(str::to_string)
         .collect()
+}
+
+/// The message an older Godot gives for one gdsyntax gives in the latest
+/// Godot's words. 4.8 names the token found after a condition with no `:`.
+fn older_wording(message: &str) -> String {
+    match message.split_once(" condition, found \"") {
+        Some((head, _)) if message.starts_with("Expected \":\" after \"") => {
+            format!("{head} condition.")
+        }
+        _ => message.to_string(),
+    }
 }
 
 fn check_parser(version: &str) {
@@ -211,7 +227,7 @@ fn check_parser(version: &str) {
             skipped += 1;
             continue;
         }
-        if first == Some(expected) {
+        if first == Some(expected) || first.is_some_and(|m| older_wording(m) == expected) {
             matched += 1;
         } else {
             failures.push(format!(
@@ -232,4 +248,9 @@ fn check_parser(version: &str) {
 #[test]
 fn godot_4_7_parser() {
     check_parser("4.7");
+}
+
+#[test]
+fn godot_4_8_parser() {
+    check_parser("4.8");
 }

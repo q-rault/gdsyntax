@@ -1,4 +1,4 @@
-//! A port of Godot 4.7's GDScript parser (`GDScriptParser` in
+//! A port of Godot 4.8's GDScript parser (`GDScriptParser` in
 //! `modules/gdscript/gdscript_parser.cpp`) that builds a lossless tree.
 //!
 //! Functions keep Godot's names (`parse_class_body`, `parse_statement`,
@@ -61,7 +61,7 @@ pub(crate) mod target {
     pub const CLASS_LEVEL: u32 = CLASS | VARIABLE | CONSTANT | SIGNAL | FUNCTION;
 }
 
-/// The annotations Godot 4.7 registers, with what each may apply to.
+/// The annotations Godot 4.8 registers, with what each may apply to.
 fn annotation_targets(name: &str) -> Option<u32> {
     use target::*;
     Some(match name {
@@ -361,6 +361,22 @@ impl<'s> Parser<'s> {
             return true;
         }
         self.push_error(message);
+        false
+    }
+
+    /// The `:` after an `if`, `elif`, `for` or `while` condition (Godot 4.8):
+    /// the error names the token found instead, and is put on it.
+    fn expect_condition_colon(&mut self, keyword: &str) -> bool {
+        if self.eat(COLON) {
+            return true;
+        }
+        let name = token_name(self.current);
+        let (start, end) = (self.current_start, self.current_end);
+        self.push_error_at(
+            format!("Expected \":\" after \"{keyword}\" condition, found \"{name}\" instead."),
+            start,
+            end,
+        );
         false
     }
 

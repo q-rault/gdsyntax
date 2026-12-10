@@ -1,6 +1,6 @@
 //! GDScript syntax trees and syntax errors, shared by the gdsuite tools.
 //!
-//! The parser is a translation of Godot 4.7's own tokenizer and parser
+//! The parser is a translation of Godot 4.8's own tokenizer and parser
 //! ([`lexer`], [`parser`]), so it accepts and rejects what Godot does, with
 //! Godot's error messages. Its tree is lossless: every byte of the file,
 //! comments and whitespace included, is in it, so `tree.text()` is always the

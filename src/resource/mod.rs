@@ -1,7 +1,7 @@
 //! Scenes, resources and config files: Godot's text formats (`.tscn`,
 //! `.tres`, `project.godot`, `.import`, `.cfg`).
 //!
-//! The parser is a translation of Godot 4.7's `VariantParser` and of the
+//! The parser is a translation of Godot 4.8's `VariantParser` and of the
 //! loaders that use it (`ResourceLoaderText` for scenes and resources,
 //! `ConfigFile` for the others), so it rejects what Godot rejects, with
 //! Godot's message, at the line Godot gives. Like the GDScript tree, the

@@ -197,7 +197,7 @@ mod tests {
     fn raw_strings_match_godot() {
         let dir = concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/tests/godot/4.7/parser/features/"
+            "/tests/godot/4.8/parser/features/"
         );
         let source = std::fs::read_to_string(format!("{dir}r_strings.gd")).unwrap();
         let expected = std::fs::read_to_string(format!("{dir}r_strings.out")).unwrap();

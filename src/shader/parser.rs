@@ -973,6 +973,8 @@ impl<'a> Parser<'a> {
                     | Tk::FilterLinearMipmapAnisotropic
                     | Tk::RepeatEnable
                     | Tk::RepeatDisable
+                    | Tk::HintNoStorage
+                    | Tk::HintNoEditor
             )
         {
             return Err(self.fail("This hint is not supported for uniform arrays."));
