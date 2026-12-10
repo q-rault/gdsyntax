@@ -150,6 +150,8 @@ pub(crate) enum Tk {
     FilterLinearMipmapAnisotropic,
     RepeatEnable,
     RepeatDisable,
+    HintNoStorage,
+    HintNoEditor,
     ShaderType,
     Cursor,
     Error,
@@ -159,7 +161,7 @@ pub(crate) enum Tk {
 /// `ShaderLanguage::token_names` as Godot 4.8 has it: the array misses
 /// `STENCIL_MODE`, so every name from there on is the next token's, and
 /// `EOF` has none. Godot's messages print these names.
-const GODOT_NAMES: [&str; 148] = [
+const GODOT_NAMES: [&str; 150] = [
     "EMPTY",
     "IDENTIFIER",
     "TRUE",
@@ -303,6 +305,8 @@ const GODOT_NAMES: [&str; 148] = [
     "FILTER_LINEAR_MIPMAP_ANISOTROPIC",
     "REPEAT_ENABLE",
     "REPEAT_DISABLE",
+    "NO_STORAGE",
+    "NO_EDITOR",
     "SHADER_TYPE",
     "CURSOR",
     "ERROR",
@@ -418,6 +422,9 @@ const KEYWORDS: &[(&str, Tk)] = &[
     ),
     ("repeat_enable", Tk::RepeatEnable),
     ("repeat_disable", Tk::RepeatDisable),
+    // Godot 4.8 and newer.
+    ("no_storage", Tk::HintNoStorage),
+    ("no_editor", Tk::HintNoEditor),
 ];
 
 impl Tk {
@@ -462,7 +469,7 @@ impl Tk {
     }
 
     pub(crate) fn is_hint(self) -> bool {
-        (Tk::HintDefaultWhiteTexture..=Tk::RepeatDisable).contains(&self)
+        (Tk::HintDefaultWhiteTexture..=Tk::HintNoEditor).contains(&self)
     }
 
     pub(crate) fn is_integer_constant(self) -> bool {

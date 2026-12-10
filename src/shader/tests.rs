@@ -1,4 +1,4 @@
-//! Tests checked against Godot 4.8: every expected error is the one Godot
+//! Tests checked against Godot 4.7: every expected error is the one Godot
 //! prints when it compiles the shader.
 
 use super::*;
@@ -231,6 +231,7 @@ uniform vec4 tint : source_color = vec4(1.0);
 global uniform float strength;
 uniform sampler2D noise : filter_linear, repeat_enable;
 uniform int mode : hint_enum(\"A\", \"B\") = 0;
+uniform float seed : no_storage, no_editor;
 group_uniforms;
 
 varying flat int index;
@@ -268,10 +269,12 @@ fn typed_layer() {
 
     let uniforms: Vec<_> = file.uniforms().collect();
     let names: Vec<_> = uniforms.iter().filter_map(|u| u.name()).collect();
-    assert_eq!(names, ["tint", "strength", "noise", "mode"]);
+    assert_eq!(names, ["tint", "strength", "noise", "mode", "seed"]);
     assert_eq!(uniforms[0].type_name().as_deref(), Some("vec4"));
     let hints: Vec<_> = uniforms[2].hints().filter_map(|h| h.name()).collect();
     assert_eq!(hints, ["filter_linear", "repeat_enable"]);
+    let hints: Vec<_> = uniforms[4].hints().filter_map(|h| h.name()).collect();
+    assert_eq!(hints, ["no_storage", "no_editor"]);
     assert_eq!(
         uniforms[0].default_value().unwrap().to_string(),
         "vec4(1.0)"
