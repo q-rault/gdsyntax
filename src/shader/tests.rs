@@ -1,4 +1,4 @@
-//! Tests checked against Godot 4.7: every expected error is the one Godot
+//! Tests checked against Godot 4.8: every expected error is the one Godot
 //! prints when it compiles the shader.
 
 use super::*;

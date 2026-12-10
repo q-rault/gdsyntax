@@ -324,7 +324,7 @@ impl Parser<'_> {
         if self.parse_expression(false).is_none() {
             self.push_error("Expected iterable after \"in\".");
         }
-        self.consume(COLON, "Expected \":\" after \"for\" condition.");
+        self.expect_condition_colon("for");
         self.in_loop(|p| p.parse_suite("\"for\" block", false));
     }
 
@@ -337,10 +337,7 @@ impl Parser<'_> {
                     "Expected conditional expression after \"{keyword}\"."
                 ));
             }
-            self.consume(
-                COLON,
-                &format!("Expected \":\" after \"{keyword}\" condition."),
-            );
+            self.expect_condition_colon(keyword);
             self.parse_suite(&format!("\"{keyword}\" block"), false);
             if keyword == "elif" {
                 self.finish_node(); // ELIF_CLAUSE
@@ -367,7 +364,7 @@ impl Parser<'_> {
         if self.parse_expression(false).is_none() {
             self.push_error("Expected conditional expression after \"while\".");
         }
-        self.consume(COLON, "Expected \":\" after \"while\" condition.");
+        self.expect_condition_colon("while");
         self.in_loop(|p| p.parse_suite("\"while\" block", false));
     }
 

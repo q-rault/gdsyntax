@@ -104,7 +104,7 @@ fn random_edits_never_break_the_parser() {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(20);
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/godot/4.7");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/godot/4.8");
     let mut scripts = Vec::new();
     let mut stack = vec![root];
     while let Some(dir) = stack.pop() {

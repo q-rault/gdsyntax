@@ -1,6 +1,6 @@
 //! Shaders (`.gdshader`, `.gdshaderinc`).
 //!
-//! The parser is a translation of Godot 4.7's `ShaderLanguage` tokenizer and
+//! The parser is a translation of Godot 4.8's `ShaderLanguage` tokenizer and
 //! of the syntax its parser accepts, so a shader Godot rejects for its
 //! syntax gets Godot's message at the line Godot gives. The tree is
 //! lossless: comments, whitespace and preprocessor directives are in it.

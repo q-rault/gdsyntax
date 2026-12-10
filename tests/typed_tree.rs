@@ -405,7 +405,7 @@ fn children_annotations(node: &SyntaxNode) -> impl Iterator<Item = Annotation> {
 }
 
 fn scripts() -> Vec<(String, String)> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/godot/4.7");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/godot/4.8");
     let mut out = Vec::new();
     let mut stack = vec![root.clone()];
     while let Some(dir) = stack.pop() {

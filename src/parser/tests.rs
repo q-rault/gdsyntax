@@ -163,7 +163,7 @@ fn godot_error_messages() {
     );
     assert_eq!(
         errors("func f():\n\tif a\n\t\tpass\n")[0],
-        "Expected \":\" after \"if\" condition."
+        "Expected \":\" after \"if\" condition, found \"Newline\" instead."
     );
 }
 

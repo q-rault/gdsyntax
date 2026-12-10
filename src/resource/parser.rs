@@ -1,7 +1,7 @@
 //! The parser of Godot's text resource format, translated from
 //! `VariantParser` (`core/variant/variant_parser.cpp`), `ResourceLoaderText`
 //! (`scene/resources/resource_format_text.cpp`) and `ConfigFile::_parse`
-//! (`core/io/config_file.cpp`), Godot 4.7.
+//! (`core/io/config_file.cpp`), Godot 4.8.
 //!
 //! Godot stops loading a file at its first error, so only that error is
 //! kept. Parsing then goes on, without errors, so that the rest of the file
@@ -514,6 +514,14 @@ impl Parser<'_> {
         loop {
             match next.name.as_str() {
                 "node" => {
+                    // Godot 4.8 and newer.
+                    if !next.has("name") {
+                        return Err(self.fail(
+                            next.start,
+                            next.end,
+                            "Missing 'name' field from node tag",
+                        ));
+                    }
                     next = loop {
                         match self.assign_or_tag()? {
                             Read::Tag(tag) => break tag,
@@ -525,7 +533,7 @@ impl Parser<'_> {
                 "connection" => {
                     for field in ["from", "to", "signal", "method"] {
                         if !next.has(field) {
-                            let message = format!("missing '{field}' field from connection tag");
+                            let message = format!("Missing '{field}' field from connection tag");
                             return Err(self.fail(next.start, next.end, message));
                         }
                     }

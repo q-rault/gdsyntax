@@ -1,6 +1,6 @@
 //! Every kind of token and node in a GDScript syntax tree.
 //!
-//! Token kinds follow Godot's `GDScriptTokenizer::Token::Type` (Godot 4.7),
+//! Token kinds follow Godot's `GDScriptTokenizer::Token::Type` (Godot 4.8),
 //! in the same order, with three differences needed for a lossless tree:
 //!
 //! - **Trivia kinds** (whitespace, comments, line breaks, `\` continuations)

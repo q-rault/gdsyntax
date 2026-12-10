@@ -1,5 +1,5 @@
 //! The tokens of Godot's text resource format: a translation of
-//! `VariantParser::get_token` (Godot 4.7, `core/variant/variant_parser.cpp`).
+//! `VariantParser::get_token` (Godot 4.8, `core/variant/variant_parser.cpp`).
 //!
 //! Godot reads the file one character at a time and keeps one character of
 //! lookahead. Two of its quirks show in the errors, so the lexer reports

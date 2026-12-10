@@ -1,6 +1,6 @@
 # gdsyntax
 
-A GDScript parser for the [gdsuite](https://github.com/q-rault/gdsuite) tools, translated from Godot 4.7's own tokenizer and parser. It accepts and rejects what Godot does, with Godot's error messages, and its tree is lossless: every byte of the file, comments and whitespace included, is in the tree.
+A GDScript parser for the [gdsuite](https://github.com/q-rault/gdsuite) tools, translated from Godot 4.8's own tokenizer and parser. It accepts and rejects what Godot does, with Godot's error messages, and its tree is lossless: every byte of the file, comments and whitespace included, is in the tree.
 
 ```rust
 use gdsyntax::ast::Member;
@@ -31,7 +31,7 @@ Syntax only. Godot's parser also reports some errors that need scope information
 
 ## How it is tested
 
-- **Godot's own test scripts** for 4.7 (in `tests/godot`): every script Godot parses parses with no error, and every script Godot rejects gets Godot's first error message, apart from the cases above.
+- **Godot's own test scripts** for 4.7 and 4.8 (in `tests/godot`): every script Godot parses parses with no error, and every script Godot rejects gets Godot's first error message, apart from the cases above.
 - **Real projects**: `GDSYNTAX_CORPUS=<folders> cargo test -p gdsyntax --test corpus` checks that every file round-trips and parses without errors.
 - **Typed tree**: on every valid script, every node of the tree is reachable through `ast` alone (`tests/typed_tree.rs`; it also runs on `GDSYNTAX_CORPUS`).
 - **Against Godot on broken copies of real files**: `just script-differential`, `just resource-differential` and `just shader-differential` break copies of real files at random, load them in Godot and check that gdsyntax reports Godot's error, on the same line. On 3,000 broken scripts from Godot's demo projects, every syntax error was Godot's, with no false error.
@@ -39,7 +39,7 @@ Syntax only. Godot's parser also reports some errors that need scope information
 
 ## Keeping up with Godot
 
-[`godot.toml`](godot.toml) pins the Godot release gdsyntax follows (now `4.7.2-stable`). `just godot-sync check` fails when the copied test scripts or identifier tables differ from that release, or when a newer stable release changed Godot's tokenizer, parser, identifier tables or test scripts; CI runs it every week. `just godot-sync update` copies a newer release's test scripts and tables, moves the pin, and shows what changed in the files to port.
+[`godot.toml`](godot.toml) pins the Godot release gdsyntax follows (now `4.8-stable`). `just godot-sync check` fails when the copied test scripts or identifier tables differ from that release, or when a newer stable release changed Godot's tokenizer, parser, identifier tables or test scripts; CI runs it every week. `just godot-sync update` copies a newer release's test scripts and tables, moves the pin, and shows what changed in the files to port.
 
 ## License
 

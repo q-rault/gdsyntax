@@ -273,7 +273,11 @@ fn errors_of_the_loader() {
         error(
             "[gd_scene format=3]\n[node name=\"A\" type=\"Node\"]\n[connection signal=\"ready\" from=\".\" to=\".\"]\n"
         ),
-        err(3, "missing 'method' field from connection tag")
+        err(3, "Missing 'method' field from connection tag")
+    );
+    assert_eq!(
+        error("[gd_scene format=3]\n[node type=\"Node\"]\n"),
+        err(2, "Missing 'name' field from node tag")
     );
 }
 

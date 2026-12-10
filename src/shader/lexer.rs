@@ -156,7 +156,7 @@ pub(crate) enum Tk {
     Eof,
 }
 
-/// `ShaderLanguage::token_names` as Godot 4.7 has it: the array misses
+/// `ShaderLanguage::token_names` as Godot 4.8 has it: the array misses
 /// `STENCIL_MODE`, so every name from there on is the next token's, and
 /// `EOF` has none. Godot's messages print these names.
 const GODOT_NAMES: [&str; 148] = [
